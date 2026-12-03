@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorio: Dinamica e Accelerazione — Rotaia a Cuscino d'Aria 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 & OrbitControls (sincroni, senza type="module") -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0f1115;
+            font-family: 'Inter', sans-serif;
+            color: #e5e7eb;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* Pannello laterale destro stile dat.GUI scuro */
+        .gui-panel {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            width: 318px;
+            max-width: calc(100vw - 24px);
+            max-height: calc(100vh - 24px);
+            overflow-y: auto;
+            background: rgba(20, 22, 27, 0.95);
+            border: 1px solid #2e333d;
+            border-radius: 10px;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.8);
+            z-index: 20;
+            font-size: 12px;
+            backdrop-filter: blur(8px);
+        }
+        .gui-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        .gui-panel::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 3px;
+        }
+        .gui-header {
+            padding: 9px 12px;
+            background: #17191e;
+            border-bottom: 1px solid #2b303a;
+            font-weight: 700;
+            color: #f3f4f6;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            border-radius: 10px 10px 0 0;
+        }
+        .gui-folder-title {
+            padding: 7px 12px;
+            background: #13151a;
+            border-top: 1px solid #262a33;
+            border-bottom: 1px solid #262a33;
+            color: #38bdf8;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+        }
+        .gui-row {
+            padding: 8px 12px;
+            border-bottom: 1px solid #22262e;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .gui-label {
+            color: #d1d5db;
+            font-size: 11.5px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            width: 118px;
+        }
+        .gui-slider-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            background: #2b303b;
+            height: 20px;
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+        input[type="range"].gui-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 20px;
+            background: transparent;
+            cursor: pointer;
+            margin: 0;
+        }
+        input[type="range"].gui-slider::-webkit-slider-runnable-track {
+            height: 20px;
+            background: #2b303b;
+        }
+        input[type="range"].gui-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 6px;
+            height: 20px;
+            background: #38bdf8;
+            cursor: ew-resize;
+            box-shadow: -150px 0 0 150px rgba(56, 189, 248, 0.28);
+        }
+        input[type="range"].gui-slider::-moz-range-thumb {
+            width: 6px;
+            height: 20px;
+            background: #38bdf8;
+            border: none;
+            border-radius: 0;
+            cursor: ew-resize;
+        }
+        .gui-num-input {
+            width: 58px;
+            height: 22px;
+            background: #14261c;
+            border: 1px solid #16a34a;
+            border-radius: 4px;
+            color: #4ade80;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 11.5px;
+            text-align: center;
+            outline: none;
+        }
+        .gui-num-input:focus {
+            border-color: #22c55e;
+            box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
+        }
+
+        /* Pulsanti arancioni e grigi */
+        .btn-orange {
+            width: 100%;
+            padding: 8px 10px;
+            background: linear-gradient(180deg, #ff9900 0%, #e67e00 100%);
+            color: #111827;
+            font-weight: 800;
+            font-size: 11.5px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            border: 1px solid #ffb84d;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.08s ease, filter 0.15s ease;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+        }
+        .btn-orange:hover:not(:disabled) {
+            filter: brightness(1.08);
+        }
+        .btn-orange:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+        .btn-orange:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+
+        .btn-gray {
+            width: 100%;
+            padding: 7px 10px;
+            background: linear-gradient(180deg, #4b5563 0%, #374151 100%);
+            color: #f3f4f6;
+            font-weight: 700;
+            font-size: 11px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            border: 1px solid #6b7280;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: filter 0.15s ease;
+        }
+        .btn-gray:hover {
+            filter: brightness(1.12);
+        }
+
+        /* Box informativo in basso a sinistra */
+        .lab-badge {
+            position: fixed;
+            bottom: 16px;
+            left: 16px;
+            background: rgba(24, 26, 31, 0.94);
+            border: 1px solid #374151;
+            border-radius: 10px;
+            padding: 12px 16px;
+            z-index: 15;
+            max-width: 420px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+            backdrop-filter: blur(6px);
+        }
+
+        /* Tabella modale */
+        .data-table th {
+            background-color: #1f2937;
+            color: #38bdf8;
+            font-weight: 600;
+            padding: 10px 8px;
+            text-align: center;
+            border-bottom: 1px solid #374151;
+            font-size: 11.5px;
+            white-space: nowrap;
+        }
+        .data-table td {
+            padding: 8px;
+            text-align: center;
+            border-bottom: 1px solid #262d3d;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11.5px;
+        }
+        .data-table tr:hover td {
+            background-color: rgba(56, 189, 248, 0.06);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Contenitore Canvas 3D -->
+    <div id="canvas-container"></div>
+
+    <!-- Barra superiore sinistra: Reset Camera + Stato -->
+    <div class="fixed top-3 left-3 z-20 flex items-center gap-2">
+        <button id="btn-reset-camera" title="Ripristina inquadratura" class="p-2.5 rounded-xl bg-gray-900/90 border border-cyan-500/40 text-cyan-400 hover:bg-gray-800 hover:border-cyan-400 transition shadow-lg backdrop-blur">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+            </svg>
+        </button>
+        <div id="status-pill" class="px-3 py-1.5 rounded-xl bg-gray-900/90 border border-gray-700 text-xs font-medium text-gray-200 shadow-lg backdrop-blur flex items-center gap-2">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="status-text">Compressore attivo • Pronto al lancio</span>
+        </div>
+    </div>
+
+    <!-- Notifica Toast -->
+    <div id="toast-box" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+        <div class="px-4 py-2.5 rounded-xl bg-gray-900 border border-amber-500/70 text-amber-300 text-xs font-semibold shadow-2xl flex items-center gap-2">
+            <span id="toast-msg">Notifica</span>
+        </div>
+    </div>
+
+    <!-- Pannello di controllo destro stile dat.GUI -->
+    <aside class="gui-panel" id="gui-panel">
+        <div class="gui-header" id="gui-toggle-header">
+            <span class="flex items-center gap-1.5">
+                <span class="text-gray-400 text-xs" id="gui-chevron">▼</span>
+                <span>Controls</span>
+            </span>
+            <span class="text-[11px] text-gray-400 font-mono">g = 9.81 m/s²</span>
+        </div>
+
+        <div id="gui-body">
+            <!-- Sezione 1: Parametri Rotaia -->
+            <div class="gui-folder-title">
+                <span>⌄</span>
+                <span>Parametri Rotaia (Moto Accelerato)</span>
+            </div>
+
+            <!-- Distanza (m): 0.10 - 0.90 -->
+            <div class="gui-row">
+                <label class="gui-label" for="slider-dist">Distanza (m)</label>
+                <div class="gui-slider-wrap">
+                    <input type="range" id="slider-dist" class="gui-slider" min="0.10" max="0.90" step="0.05" value="0.50">
+                </div>
+                <input type="number" id="num-dist" class="gui-num-input" min="0.10" max="0.90" step="0.05" value="0.50">
+            </div>
+
+            <!-- Massa Carrello (g): 0 - 1000 -->
+            <div class="gui-row">
+                <label class="gui-label" for="slider-cart">Massa Carrello (g)</label>
+                <div class="gui-slider-wrap">
+                    <input type="range" id="slider-cart" class="gui-slider" min="0" max="1000" step="10" value="400">
+                </div>
+                <input type="number" id="num-cart" class="gui-num-input" min="0" max="1000" step="10" value="400">
+            </div>
+
+            <!-- Massa Trazione (g): 0 - 250 -->
+            <div class="gui-row">
+                <label class="gui-label" for="slider-weight">Massa Trazione (g)</label>
+                <div class="gui-slider-wrap">
+                    <input type="range" id="slider-weight" class="gui-slider" min="0" max="250" step="5" value="30">
+                </div>
+                <input type="number" id="num-weight" class="gui-num-input" min="0" max="250" step="5" value="30">
+            </div>
+
+            <!-- Checkbox Errore casuale (±1%) -->
+            <div class="gui-row">
+                <label class="gui-label cursor-pointer" for="chk-noise">Errore casuale (±1%)</label>
+                <div class="flex items-center justify-end flex-1">
+                    <input type="checkbox" id="chk-noise" checked class="w-4 h-4 accent-sky-400 rounded cursor-pointer">
+                </div>
+            </div>
+
+            <!-- Sezione 2: Avvio -->
+            <div class="gui-folder-title">
+                <span>⌄</span>
+                <span>Avvio</span>
+            </div>
+            <div class="p-2.5 space-y-2 border-b border-gray-800">
+                <button id="btn-start" class="btn-orange">AVVIA</button>
+                <button id="btn-reset" class="btn-orange">RESET</button>
+            </div>
+
+            <!-- Sezione 3: Raccolta Dati -->
+            <div class="gui-folder-title">
+                <span>⌄</span>
+                <span>Raccolta Dati (Grafico)</span>
+            </div>
+            <div class="p-2.5 space-y-2">
+                <button id="btn-save" class="btn-orange" disabled>SALVA MISURA</button>
+                <button id="btn-show-data" class="btn-orange">
+                    MOSTRA TABELLA E GRAFICO (<span id="saved-count">0</span>)
+                </button>
+                <button id="btn-clear-data" class="btn-gray">AZZERA DATI</button>
+            </div>
+
+            <!-- Riepilogo ultimo risultato -->
+            <div class="px-3 py-2 bg-black/50 border-t border-gray-800 text-[11px] font-mono text-gray-400 flex justify-between">
+                <span>Ultimo Δt: <strong id="readout-time" class="text-red-400">--</strong></span>
+                <span>a<sub>sper</sub>: <strong id="readout-acc" class="text-emerald-400">--</strong></span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Overlay Informativo Inferiore Sinistro -->
+    <div id="lab-badge" class="lab-badge">
+        <div class="flex items-center justify-between gap-4">
+            <h1 class="text-amber-400 font-bold text-sm tracking-wide">Laboratorio: Dinamica e Accelerazione</h1>
+            <button id="btn-close-badge" class="text-amber-400/80 hover:text-amber-300 text-xs font-bold tracking-wider flex items-center gap-1 cursor-pointer">
+                <span>CHIUDI</span>
+                <span>✕</span>
+            </button>
+        </div>
+        <p class="text-gray-300 text-xs mt-1.5 leading-relaxed">
+            Verifica sperimentale di <strong>F = m · a</strong> su rotaia a cuscino d'aria. Regola distanza e masse, premi <strong>AVVIA</strong> per cronometrare il passaggio tra le due fotocellule blu e salva i dati.
+        </p>
+        <div class="mt-2 pt-2 border-t border-gray-700/80 flex flex-wrap gap-3 text-[11px] text-gray-400">
+            <span>🖱️ Trascina: Ruota</span>
+            <span>🔍 Rotella: Zoom</span>
+            <span>⇧ + Trascina: Sposta</span>
+        </div>
+    </div>
+
+    <!-- Pulsante per riaprire l'overlay informativo -->
+    <button id="btn-open-badge" class="hidden fixed bottom-4 left-4 z-15 px-3.5 py-2 rounded-xl bg-gray-900/90 border border-amber-500/40 text-amber-400 text-xs font-bold shadow-lg hover:bg-gray-800 cursor-pointer">
+        Info Laboratorio
+    </button>
+
+    <!-- Finestra Modale Tabella e Grafici -->
+    <div id="data-modal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-[#131720] border border-gray-700 rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Header Modale -->
+            <div class="px-5 py-4 bg-[#181d28] border-b border-gray-700 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                        Analisi Dati Sperimentali — Secondo Principio della Dinamica
+                    </h2>
+                    <p class="text-xs text-gray-400 mt-0.5">
+                        <code class="text-cyan-400">a_sper = 2s / Δt²</code> &nbsp;|&nbsp; <code class="text-emerald-400">a_teor = (m_p · g) / (M + m_p)</code>
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-export-csv" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer">
+                        Esporta CSV
+                    </button>
+                    <button id="btn-copy-table" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition cursor-pointer">
+                        Copia Tabella
+                    </button>
+                    <button id="btn-close-modal" class="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition cursor-pointer">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Corpo Modale Scrollabile -->
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-6 flex-1">
+                <!-- Tabella Misure -->
+                <div class="bg-[#0e1118] border border-gray-800 rounded-xl overflow-x-auto">
+                    <table class="w-full data-table border-collapse">
+                        <thead>
+                            <tr>
+                                <th>Prova #</th>
+                                <th>Distanza s (m)</th>
+                                <th>Massa carrello M (kg)</th>
+                                <th>Massa trazione m<sub>p</sub> (kg)</th>
+                                <th>Massa totale m<sub>tot</sub> (kg)</th>
+                                <th>Tempo Δt (s)</th>
+                                <th>a<sub>sper</sub> (m/s²)</th>
+                                <th>a<sub>teor</sub> (m/s²)</th>
+                                <th>Errore %</th>
+                                <th>Elimina</th>
+                            </tr>
+                        </thead>
+                        <tbody id="data-table-body"></tbody>
+                    </table>
+                    <div id="empty-table-msg" class="py-8 text-center text-sm text-gray-400">
+                        Nessuna misura salvata. Avvia una simulazione con <strong>Massa Trazione &gt; 0 g</strong> e premi <strong>"SALVA MISURA"</strong>.
+                    </div>
+                </div>
+
+                <!-- Sezione Grafici Canvas nativi ad alta nitidezza -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- Grafico 1: Accelerazione vs Massa Totale -->
+                    <div class="bg-[#0e1118] border border-gray-800 rounded-xl p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                                1. Accelerazione (a) vs Massa Totale (m<sub>tot</sub>)
+                            </h3>
+                            <span class="text-[11px] text-gray-400">m/s² vs kg</span>
+                        </div>
+                        <div class="relative h-60 w-full">
+                            <canvas id="chart-acc-mass" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Grafico 2: Spazio vs Tempo -->
+                    <div class="bg-[#0e1118] border border-gray-800 rounded-xl p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">
+                                2. Spazio s(t) vs Tempo t
+                            </h3>
+                            <select id="select-trial-chart" class="bg-gray-800 border border-gray-700 text-xs text-gray-200 rounded px-2 py-1 outline-none">
+                                <option value="latest">Ultima prova</option>
+                            </select>
+                        </div>
+                        <div class="relative h-60 w-full">
+                            <canvas id="chart-space-time" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // LABORATORIO VIRTUALE 3D: ROTAIA A CUSCINO D'ARIA
+        // Rendering garantito al primo istante, fisica rigorosa, OrbitControls
+        // =====================================================================
+
+        const G_ACC = 9.81;                 // Accelerazione di gravità (m/s^2)
+        const TRACK_VISUAL_LENGTH = 13.5;   // Lunghezza visiva rotaia nella scena 3D
+        const TRACK_REAL_LENGTH = 1.00;     // Scala graduata frontale 0.0 m -> 1.0 m
+        const METERS_TO_UNITS = 11.2;       // Fattore di conversione metri -> unità 3D
+        const START_X = -5.0;               // Posizione 0.00 m (Gate 1)
+
+        // Stato globale della simulazione
+        const simState = {
+            distance: 0.50,          // Distanza tra fotocellule: 0.10 - 0.90 m
+            cartMassG: 400,          // Massa carrello: 0 - 1000 g
+            hangingMassG: 30,        // Massa trazione: 0 - 250 g
+            useRandomNoise: true,    // Rumore sperimentale ±1%
+            isRunning: false,
+            isFinished: false,
+            simTime: 0,              // Tempo trascorso dall'avvio (s)
+            gate1Passed: false,
+            gate2Passed: false,
+            measuredDeltaT: 0,       // Tempo cronometrato tra Gate 1 e Gate 2 (s)
+            cartPosMeters: 0,        // Spazio percorso dal carrello (m)
+            cartVelMeters: 0,        // Velocità istantanea (m/s)
+            trueAcc: 0,              // Accelerazione della prova corrente (m/s^2)
+            lastValidMeasurement: null,
+            savedMeasurements: []
+        };
+
+        // Riferimenti globali Three.js
+        let scene, camera, renderer, controls;
+        let cartGroup, cartWeightsGroup;
+        let gate1, gate2;
+        let threadLine, hangingWeightGroup, hangingDisksGroup;
+        let timerCanvas, timerCtx, timerTexture;
+        let animFrameId = null;
+        let lastFrameTimestamp = null;
+
+        // Coordinate chiave nella scena 3D
+        const tableTopY = 0.0;
+        const railCenterY = 0.95;
+        const cartBaseY = railCenterY + 0.62;
+        const pulleyX = 1.0 + TRACK_VISUAL_LENGTH / 2 + 0.55;
+        const pulleyY = railCenterY + 0.55;
+
+        /**
+         * Mostra una notifica toast non bloccante in alto al centro
+         */
+        let toastTimeout = null;
+        function showToast(message) {
+            const box = document.getElementById('toast-box');
+            const msg = document.getElementById('toast-msg');
+            if (!box || !msg) return;
+            msg.textContent = message;
+            box.classList.remove('opacity-0', '-translate-y-2');
+            box.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.remove('opacity-100', 'translate-y-0');
+                box.classList.add('opacity-0', '-translate-y-2');
+            }, 3400);
+        }
+
+        /**
+         * Aggiorna il pill di stato in alto a sinistra
+         */
+        function setStatus(colorClass, text) {
+            const dot = document.getElementById('status-dot');
+            const label = document.getElementById('status-text');
+            if (!dot || !label) return;
+            const colorMap = {
+                emerald: 'bg-emerald-400',
+                amber: 'bg-amber-400',
+                sky: 'bg-sky-400',
+                red: 'bg-red-400'
+            };
+            dot.className = `w-2.5 h-2.5 rounded-full ${colorMap[colorClass] || 'bg-emerald-400'} animate-pulse`;
+            label.textContent = text;
+        }
+
+        /**
+         * Formatta i secondi nel formato MM:SS.CC per il display LED del cronometro
+         */
+        function formatLedTime(seconds) {
+            if (!isFinite(seconds) || seconds < 0) seconds = 0;
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            const centis = Math.floor((seconds - Math.floor(seconds)) * 100);
+            const mm = String(mins).padStart(2, '0');
+            const ss = String(secs).padStart(2, '0');
+            const cc = String(centis).padStart(2, '0');
+            return `${mm}:${ss}.${cc}`;
+        }
+
+        /**
+         * Aggiorna la CanvasTexture del display LED rosso a 7 segmenti
+         */
+        function updateTimerDisplay(seconds) {
+            if (!timerCtx || !timerTexture) return;
+            const w = timerCanvas.width;
+            const h = timerCanvas.height;
+
+            // Sfondo nero lucido del display
+            timerCtx.fillStyle = '#09090b';
+            timerCtx.fillRect(0, 0, w, h);
+
+            // Cornice interna scura
+            timerCtx.strokeStyle = '#27272a';
+            timerCtx.lineWidth = 8;
+            timerCtx.strokeRect(4, 4, w - 8, h - 8);
+
+            // Cifre fantasma sullo sfondo (effetto display LED reale)
+            timerCtx.font = 'bold 104px "JetBrains Mono", monospace';
+            timerCtx.textAlign = 'center';
+            timerCtx.textBaseline = 'middle';
+            timerCtx.fillStyle = 'rgba(127, 29, 29, 0.22)';
+            timerCtx.fillText('88:88.88', w / 2, h / 2 + 4);
+
+            // Cifre luminose rosse
+            const text = formatLedTime(seconds);
+            timerCtx.shadowColor = '#ef4444';
+            timerCtx.shadowBlur = 18;
+            timerCtx.fillStyle = '#ef4444';
+            timerCtx.fillText(text, w / 2, h / 2 + 4);
+            timerCtx.shadowBlur = 0;
+
+            timerTexture.needsUpdate = true;
+        }
+
+        /**
+         * Crea la texture della scala graduata frontale (0.0 m -> 1.0 m)
+         */
+        function createRailScaleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1600;
+            canvas.height = 80;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 50 tacche alternate rosso e bianco (ogni tacca = 2 cm = 0.02 m)
+            const totalTicks = 50;
+            const tickW = canvas.width / totalTicks;
+            for (let i = 0; i < totalTicks; i++) {
+                ctx.fillStyle = (i % 2 === 0) ? '#dc2626' : '#f8fafc';
+                ctx.fillRect(i * tickW, 0, tickW, 46);
+            }
+
+            // Tacche metriche numerate da 0.0 m a 1.0 m
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 22px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            for (let m = 0; m <= 10; m++) {
+                const x = (m / 10) * canvas.width;
+                ctx.fillRect(x - 2, 46, 4, 12);
+                const label = (m / 10).toFixed(1) + 'm';
+                const clampedX = Math.max(28, Math.min(canvas.width - 28, x));
+                ctx.fillText(label, clampedX, 74);
+            }
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(0, 0, canvas.width, canvas.height);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        /**
+         * Costruisce una fotocellula blu a U con asta, morsetto e LED di stato
+         */
+        function buildPhotogate() {
+            const gate = new THREE.Group();
+
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.3 });
+            const clampMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.5, roughness: 0.5 });
+            const blueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.3, metalness: 0.2 });
+
+            // Asta verticale posteriore
+            const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.55, 14), steelMat);
+            rod.position.set(0, 1.275, -0.72);
+            rod.castShadow = true;
+            gate.add(rod);
+
+            // Morsetto su rotaia
+            const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.28), clampMat);
+            clamp.position.set(0, railCenterY + 0.05, -0.54);
+            gate.add(clamp);
+
+            // Testa superiore a U
+            const topArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.92), blueMat);
+            topArm.position.set(0, 2.38, -0.26);
+            topArm.castShadow = true;
+            gate.add(topArm);
+
+            const backArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.76, 0.22), blueMat);
+            backArm.position.set(0, 2.06, -0.60);
+            backArm.castShadow = true;
+            gate.add(backArm);
+
+            const frontArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.76, 0.22), blueMat);
+            frontArm.position.set(0, 2.06, 0.08);
+            frontArm.castShadow = true;
+            gate.add(frontArm);
+
+            // LED spia superiore
+            const ledMat = new THREE.MeshStandardMaterial({
+                color: 0x22c55e,
+                emissive: 0x22c55e,
+                emissiveIntensity: 0.9
+            });
+            const led = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), ledMat);
+            led.position.set(0, 2.50, 0.08);
+            led.name = 'gateLed';
+            gate.add(led);
+
+            return gate;
+        }
+
+        /**
+         * Cambia il colore del LED di una fotocellula
+         */
+        function setGateLed(gateObj, hexColor) {
+            if (!gateObj) return;
+            const led = gateObj.getObjectByName('gateLed');
+            if (led && led.material) {
+                led.material.color.setHex(hexColor);
+                led.material.emissive.setHex(hexColor);
+            }
+        }
+
+        /**
+         * Aggiorna i dischetti impilabili sopra il carrello rosso (0 g -> 1000 g)
+         */
+        function updateCartVisualWeights() {
+            if (!cartWeightsGroup) return;
+            while (cartWeightsGroup.children.length > 0) {
+                cartWeightsGroup.remove(cartWeightsGroup.children[0]);
+            }
+            // A 0 g non vengono mostrati dischetti aggiuntivi
+            if (simState.cartMassG <= 0) return;
+
+            const diskCount = Math.max(1, Math.min(20, Math.round(simState.cartMassG / 50)));
+            const diskMat = new THREE.MeshStandardMaterial({
+                color: 0xe2e8f0,
+                metalness: 0.8,
+                roughness: 0.25
+            });
+
+            for (let i = 0; i < diskCount; i++) {
+                const sideX = (i % 2 === 0) ? -0.34 : 0.34;
+                const level = Math.floor(i / 2);
+                const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.045, 18), diskMat);
+                disk.position.set(sideX, 0.25 + level * 0.05, 0);
+                disk.castShadow = true;
+                cartWeightsGroup.add(disk);
+            }
+        }
+
+        /**
+         * Aggiorna il piattello e i dischetti in ottone sospesi al filo (0 g -> 250 g)
+         */
+        function updateHangingVisualWeights() {
+            if (!hangingWeightGroup || !hangingDisksGroup) return;
+            while (hangingDisksGroup.children.length > 0) {
+                hangingDisksGroup.remove(hangingDisksGroup.children[0]);
+            }
+
+            // A 0 g nasconde piattello e pesetti, lasciando solo il filo
+            if (simState.hangingMassG <= 0) {
+                hangingWeightGroup.visible = false;
+                return;
+            }
+            hangingWeightGroup.visible = true;
+
+            const brassMat = new THREE.MeshStandardMaterial({
+                color: 0xfacc15,
+                metalness: 0.78,
+                roughness: 0.22
+            });
+
+            const diskCount = Math.max(1, Math.min(25, Math.round(simState.hangingMassG / 10)));
+            const diskHeight = diskCount > 12 ? 0.022 : 0.034;
+
+            for (let i = 0; i < diskCount; i++) {
+                const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, diskHeight, 20), brassMat);
+                disk.position.y = 0.05 + i * (diskHeight + 0.004);
+                disk.castShadow = true;
+                hangingDisksGroup.add(disk);
+            }
+        }
+
+        /**
+         * Aggiorna le posizioni 3D di carrello, filo, pesetto sospeso e fotocellula 2
+         */
+        function syncScenePositions() {
+            if (!cartGroup || !gate2 || !threadLine || !hangingWeightGroup) return;
+
+            const cartX = START_X + simState.cartPosMeters * METERS_TO_UNITS;
+            cartGroup.position.set(cartX, cartBaseY, 0);
+
+            const gate2X = START_X + simState.distance * METERS_TO_UNITS;
+            gate2.position.set(gate2X, 0, 0);
+
+            // Quota verticale del piattello sospeso (scende man mano che il carrello avanza)
+            const dropDistance = simState.cartPosMeters * METERS_TO_UNITS * 0.45;
+            const hangerY = Math.max(-2.6, railCenterY - 0.55 - dropDistance);
+            hangingWeightGroup.position.set(pulleyX, hangerY, 0);
+
+            // Aggiorna vertici del filo teso (carrello -> carrucola -> pesetto)
+            const positions = threadLine.geometry.attributes.position.array;
+            positions[0] = cartX + 0.58;
+            positions[1] = cartBaseY + 0.16;
+            positions[2] = 0;
+
+            positions[3] = pulleyX;
+            positions[4] = pulleyY + 0.18;
+            positions[5] = 0;
+
+            positions[6] = pulleyX;
+            positions[7] = hangerY + (simState.hangingMassG > 0 ? 0.36 : 0.0);
+            positions[8] = 0;
+            threadLine.geometry.attributes.position.needsUpdate = true;
+        }
+
+        /**
+         * Costruisce l'intera scena 3D del laboratorio
+         */
+        function buildLabScene() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f1115);
+
+            const container = document.getElementById('canvas-container');
+            const width = container.clientWidth || window.innerWidth || 1280;
+            const height = container.clientHeight || window.innerHeight || 720;
+
+            camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
+            camera.position.set(-1.0, 5.4, 14.2);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            // OrbitControls sincronizzati
+            if (typeof THREE.OrbitControls === 'function') {
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.target.set(-0.2, 1.3, 0.2);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.07;
+                controls.minDistance = 4;
+                controls.maxDistance = 30;
+                controls.maxPolarAngle = Math.PI * 0.49;
+                controls.update();
+            }
+
+            // Illuminazione chiara, intensa e bilanciata
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
+            scene.add(ambientLight);
+
+            const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.45);
+            hemiLight.position.set(0, 15, 0);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+            dirLight.position.set(6, 15, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 1;
+            dirLight.shadow.camera.far = 40;
+            const shadowExtent = 12;
+            dirLight.shadow.camera.left = -shadowExtent;
+            dirLight.shadow.camera.right = shadowExtent;
+            dirLight.shadow.camera.top = shadowExtent;
+            dirLight.shadow.camera.bottom = -shadowExtent;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+
+            // 1. TAVOLO DA LABORATORIO GRIGIO CHIARO (#d8dce3)
+            const tableTop = new THREE.Mesh(
+                new THREE.BoxGeometry(20.0, 0.46, 9.6),
+                new THREE.MeshStandardMaterial({ color: 0xd8dce3, roughness: 0.72, metalness: 0.04 })
+            );
+            tableTop.position.set(-0.2, -0.23, 0.5);
+            tableTop.receiveShadow = true;
+            scene.add(tableTop);
+
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.4 });
+            [[-9.2, -3.6], [8.8, -3.6], [-9.2, 4.6], [8.8, 4.6]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 6.2, 16), legMat);
+                leg.position.set(lx, -3.3, lz);
+                scene.add(leg);
+            });
+
+            // 2. ROTAIA A CUSCINO D'ARIA IN ALLUMINIO + SCALA GRADUATA + COMPRESSORE
+            const footMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.6 });
+            [-4.4, 6.4].forEach(fx => {
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.6, 12), footMat);
+                stem.position.set(fx, 0.3, 0);
+                stem.castShadow = true;
+                scene.add(stem);
+
+                const baseFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.40, 0.12, 16), footMat);
+                baseFoot.position.set(fx, 0.06, 0);
+                baseFoot.castShadow = true;
+                scene.add(baseFoot);
+
+                const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 1.35), footMat);
+                crossBar.position.set(fx, 0.14, 0);
+                crossBar.castShadow = true;
+                scene.add(crossBar);
+            });
+
+            const railMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(TRACK_VISUAL_LENGTH, 0.68, 0.74),
+                new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.36, metalness: 0.65 })
+            );
+            railMesh.position.set(1.0, railCenterY, 0);
+            railMesh.castShadow = true;
+            railMesh.receiveShadow = true;
+            scene.add(railMesh);
+
+            const crestMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(TRACK_VISUAL_LENGTH, 0.22, 0.40),
+                new THREE.MeshStandardMaterial({ color: 0xb8c0cc, roughness: 0.28, metalness: 0.75 })
+            );
+            crestMesh.position.set(1.0, railCenterY + 0.42, 0);
+            crestMesh.castShadow = true;
+            scene.add(crestMesh);
+
+            // Barra frontale con tacche alternate rosse e bianche (0.0 m -> 1.0 m)
+            const scaleMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(METERS_TO_UNITS, 0.20),
+                new THREE.MeshBasicMaterial({ map: createRailScaleTexture() })
+            );
+            scaleMesh.position.set(START_X + METERS_TO_UNITS / 2, railCenterY - 0.10, 0.375);
+            scene.add(scaleMesh);
+
+            // Tappi laterali e carrucola nera a destra
+            const leftCap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.82, 0.84), footMat);
+            leftCap.position.set(1.0 - TRACK_VISUAL_LENGTH / 2 - 0.05, railCenterY + 0.05, 0);
+            scene.add(leftCap);
+
+            const rightEndX = 1.0 + TRACK_VISUAL_LENGTH / 2;
+            const rightCap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.82, 0.84), footMat);
+            rightCap.position.set(rightEndX + 0.05, railCenterY + 0.05, 0);
+            scene.add(rightCap);
+
+            const pulleyBracket = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.10, 0.14), footMat);
+            pulleyBracket.position.set(rightEndX + 0.32, pulleyY, 0);
+            scene.add(pulleyBracket);
+
+            const pulleyWheel = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.22, 0.22, 0.08, 24),
+                new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.35, metalness: 0.5 })
+            );
+            pulleyWheel.rotation.x = Math.PI / 2;
+            pulleyWheel.position.set(pulleyX, pulleyY, 0);
+            pulleyWheel.castShadow = true;
+            scene.add(pulleyWheel);
+
+            // Compressore cilindrico nero sul retro + tubo flessibile
+            const compBody = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.05, 1.05, 1.9, 32),
+                new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.45, metalness: 0.35 })
+            );
+            compBody.position.set(-4.8, 0.95, -2.5);
+            compBody.castShadow = true;
+            compBody.receiveShadow = true;
+            scene.add(compBody);
+
+            const hoseCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-4.8, 1.88, -2.5),
+                new THREE.Vector3(-5.3, 2.65, -1.8),
+                new THREE.Vector3(-6.2, 2.15, -0.7),
+                new THREE.Vector3(1.0 - TRACK_VISUAL_LENGTH / 2 - 0.05, railCenterY + 0.05, 0.0)
+            ]);
+            const hoseMesh = new THREE.Mesh(
+                new THREE.TubeGeometry(hoseCurve, 32, 0.13, 12, false),
+                new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.75 })
+            );
+            hoseMesh.castShadow = true;
+            scene.add(hoseMesh);
+
+            // 3. CARRELLO ROSSO CON BANDIERINA E DISCHETTI IMPILABILI
+            cartGroup = new THREE.Group();
+            const cartMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.22 });
+
+            const cartTop = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.14, 0.64), cartMat);
+            cartTop.position.set(0, 0.16, 0);
+            cartTop.castShadow = true;
+            cartGroup.add(cartTop);
+
+            const cartFront = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.36, 0.08), cartMat);
+            cartFront.position.set(0, -0.02, 0.28);
+            cartFront.castShadow = true;
+            cartGroup.add(cartFront);
+
+            const cartBack = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.36, 0.08), cartMat);
+            cartBack.position.set(0, -0.02, -0.28);
+            cartBack.castShadow = true;
+            cartGroup.add(cartBack);
+
+            // Bandierina superiore per interrompere le fotocellule
+            const flagMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.48, 0.06),
+                new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.3 })
+            );
+            flagMesh.position.set(0, 0.46, 0);
+            flagMesh.castShadow = true;
+            cartGroup.add(flagMesh);
+
+            cartWeightsGroup = new THREE.Group();
+            cartGroup.add(cartWeightsGroup);
+            scene.add(cartGroup);
+
+            // 4. FOTOCELLULE BLU A U (GATE 1 E GATE 2)
+            gate1 = buildPhotogate();
+            gate1.position.set(START_X, 0, 0);
+            scene.add(gate1);
+
+            gate2 = buildPhotogate();
+            gate2.position.set(START_X + simState.distance * METERS_TO_UNITS, 0, 0);
+            scene.add(gate2);
+
+            // 5. FILO TESO E PIATTELLO/DISCHETTI DI TRAZIONE IN OTTONE
+            const threadGeo = new THREE.BufferGeometry();
+            threadGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+            threadLine = new THREE.Line(threadGeo, new THREE.LineBasicMaterial({ color: 0xf1f5f9 }));
+            scene.add(threadLine);
+
+            hangingWeightGroup = new THREE.Group();
+            const brassMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22 });
+            const hangerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.07, 20), brassMat);
+            hangerBase.castShadow = true;
+            hangingWeightGroup.add(hangerBase);
+
+            const hangerRod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 10), brassMat);
+            hangerRod.position.y = 0.21;
+            hangingWeightGroup.add(hangerRod);
+
+            hangingDisksGroup = new THREE.Group();
+            hangingWeightGroup.add(hangingDisksGroup);
+            scene.add(hangingWeightGroup);
+
+            // 6. CRONOMETRO DIGITALE BLU IN PRIMO PIANO A SINISTRA CON DISPLAY LED 00:00.00
+            const timerGroup = new THREE.Group();
+            timerGroup.position.set(-6.8, 0.65, 2.75);
+            timerGroup.rotation.y = 0.38;
+
+            const timerBoxMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.15 });
+            const timerBody = new THREE.Mesh(new THREE.BoxGeometry(2.75, 1.30, 1.65), timerBoxMat);
+            timerBody.castShadow = true;
+            timerBody.receiveShadow = true;
+            timerGroup.add(timerBody);
+
+            // Tasti superiori colorati del cronometro
+            const btnColors = [0x111827, 0xef4444, 0x111827, 0x22c55e, 0x111827];
+            btnColors.forEach((col, idx) => {
+                const btn = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.09, 0.09, 0.08, 14),
+                    new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 })
+                );
+                btn.position.set(-0.7 + idx * 0.35, 0.68, -0.25);
+                timerGroup.add(btn);
+            });
+
+            // Display LED dinamico
+            timerCanvas = document.createElement('canvas');
+            timerCanvas.width = 640;
+            timerCanvas.height = 200;
+            timerCtx = timerCanvas.getContext('2d');
+            timerTexture = new THREE.CanvasTexture(timerCanvas);
+            updateTimerDisplay(0);
+
+            const screenMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.35, 0.74),
+                new THREE.MeshBasicMaterial({ map: timerTexture })
+            );
+            screenMesh.position.set(0, -0.05, 0.832);
+            timerGroup.add(screenMesh);
+            scene.add(timerGroup);
+
+            // Cavi rosso e nero dalle fotocellule al cronometro
+            const cable1Curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(START_X, 2.0, -0.68),
+                new THREE.Vector3(-5.8, 0.35, 0.8),
+                new THREE.Vector3(-6.8, 0.5, 2.0)
+            ]);
+            const cable1 = new THREE.Mesh(
+                new THREE.TubeGeometry(cable1Curve, 24, 0.035, 8, false),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 })
+            );
+            scene.add(cable1);
+
+            const cable2Curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(START_X + 2.5, 2.0, -0.68),
+                new THREE.Vector3(-3.6, 0.25, 1.2),
+                new THREE.Vector3(-6.5, 0.5, 2.0)
+            ]);
+            const cable2 = new THREE.Mesh(
+                new THREE.TubeGeometry(cable2Curve, 24, 0.035, 8, false),
+                new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 })
+            );
+            scene.add(cable2);
+
+            // Aggiorna pesi visivi iniziali e posizioni
+            updateCartVisualWeights();
+            updateHangingVisualWeights();
+            syncScenePositions();
+
+            // Render sincrono immediato al primo istante (nessuno schermo nero)
+            renderer.render(scene, camera);
+        }
+
+        /**
+         * Avvia la corsa del carrello lungo la rotaia
+         */
+        function startExperiment() {
+            if (simState.isRunning) return;
+            resetExperiment();
+
+            const mCartKg = simState.cartMassG / 1000;
+            const mHangKg = simState.hangingMassG / 1000;
+            const mTotKg = mCartKg + mHangKg;
+
+            // Gestione sicura caso limite Massa Trazione = 0 g (forza trainante = 0 N)
+            if (mHangKg <= 0 || mTotKg <= 0) {
+                setStatus('sky', 'Massa trazione = 0 g: forza trainante 0 N, carrello fermo (a = 0 m/s²)');
+                showToast('Con massa trazione 0 g la forza trainante è 0 N: il carrello resta fermo.');
+                document.getElementById('readout-time').textContent = '--';
+                document.getElementById('readout-acc').textContent = '0.000 m/s²';
+                return;
+            }
+
+            // Accelerazione teorica: a = (m_p * g) / (M + m_p)
+            // Se M = 0 g e m_p > 0 g -> a_teor = g = 9.81 m/s^2
+            const idealAcc = (mHangKg * G_ACC) / mTotKg;
+            const noise = simState.useRandomNoise ? (1 + (Math.random() * 0.02 - 0.01)) : 1.0;
+
+            simState.trueAcc = idealAcc * noise;
+            simState.isRunning = true;
+            simState.isFinished = false;
+            simState.gate1Passed = true;
+            simState.gate2Passed = false;
+
+            setGateLed(gate1, 0xef4444); // Rosso: passaggio su Gate 1
+            document.getElementById('btn-start').disabled = true;
+            setStatus('amber', 'Cronometraggio in corso tra Fotocellula 1 e 2...');
+        }
+
+        /**
+         * Ripristina il carrello allo zero e azzera il cronometro
+         */
+        function resetExperiment() {
+            simState.isRunning = false;
+            simState.isFinished = false;
+            simState.simTime = 0;
+            simState.gate1Passed = false;
+            simState.gate2Passed = false;
+            simState.measuredDeltaT = 0;
+            simState.cartPosMeters = 0;
+            simState.cartVelMeters = 0;
+            simState.lastValidMeasurement = null;
+
+            setGateLed(gate1, 0x22c55e);
+            setGateLed(gate2, 0x22c55e);
+            updateTimerDisplay(0);
+            syncScenePositions();
+
+            document.getElementById('btn-start').disabled = false;
+            document.getElementById('btn-save').disabled = true;
+            setStatus('emerald', 'Compressore attivo • Pronto al lancio');
+        }
+
+        /**
+         * Loop principale di animazione e integrazione cinematica
+         */
+        function animateLoop(timestamp) {
+            animFrameId = requestAnimationFrame(animateLoop);
+
+            if (!lastFrameTimestamp) lastFrameTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastFrameTimestamp) / 1000);
+            lastFrameTimestamp = timestamp;
+
+            if (simState.isRunning) {
+                simState.simTime += dt;
+                simState.cartVelMeters = simState.trueAcc * simState.simTime;
+                simState.cartPosMeters = 0.5 * simState.trueAcc * simState.simTime * simState.simTime;
+
+                // Controllo passaggio nella seconda fotocellula (Gate 2)
+                if (!simState.gate2Passed && simState.cartPosMeters >= simState.distance) {
+                    simState.gate2Passed = true;
+                    // Istante esatto analitico del passaggio su Gate 2
+                    const exactDeltaT = Math.sqrt((2 * simState.distance) / simState.trueAcc);
+                    simState.measuredDeltaT = exactDeltaT;
+                    setGateLed(gate2, 0xef4444);
+                    updateTimerDisplay(exactDeltaT);
+
+                    const mCartKg = simState.cartMassG / 1000;
+                    const mHangKg = simState.hangingMassG / 1000;
+                    const mTotKg = mCartKg + mHangKg;
+                    const aSper = (2 * simState.distance) / (exactDeltaT * exactDeltaT);
+                    const aTeor = (mHangKg * G_ACC) / mTotKg;
+                    const errPerc = Math.abs((aSper - aTeor) / aTeor) * 100;
+
+                    simState.lastValidMeasurement = {
+                        distance: simState.distance,
+                        cartMassKg: mCartKg,
+                        hangingMassKg: mHangKg,
+                        totalMassKg: mTotKg,
+                        deltaT: exactDeltaT,
+                        aSper: aSper,
+                        aTeor: aTeor,
+                        errPerc: errPerc
+                    };
+
+                    document.getElementById('readout-time').textContent = exactDeltaT.toFixed(3) + ' s';
+                    document.getElementById('readout-acc').textContent = aSper.toFixed(3) + ' m/s²';
+                    document.getElementById('btn-save').disabled = false;
+                    setStatus('emerald', `Misura completata: Δt = ${exactDeltaT.toFixed(3)} s`);
+                } else if (!simState.gate2Passed) {
+                    updateTimerDisplay(simState.simTime);
+                }
+
+                // Arresto morbido a fine rotaia (1.02 m)
+                if (simState.cartPosMeters >= 1.02) {
+                    simState.cartPosMeters = 1.02;
+                    simState.isRunning = false;
+                    simState.isFinished = true;
+                    document.getElementById('btn-start').disabled = false;
+                }
+
+                syncScenePositions();
+            }
+
+            if (controls) controls.update();
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        /**
+         * Salva la misura corrente nella tabella sperimentale
+         */
+        function saveCurrentMeasurement() {
+            if (!simState.lastValidMeasurement || simState.lastValidMeasurement.deltaT <= 0) {
+                showToast('Completa prima una corsa valida con Massa Trazione > 0 g.');
+                return;
+            }
+            simState.savedMeasurements.push({ ...simState.lastValidMeasurement });
+            document.getElementById('saved-count').textContent = simState.savedMeasurements.length;
+            document.getElementById('btn-save').disabled = true;
+            showToast(`Prova #${simState.savedMeasurements.length} salvata in tabella!`);
+        }
+
+        /**
+         * Popola la tabella e aggiorna i due grafici nella modale
+         */
+        function renderModalData() {
+            const tbody = document.getElementById('data-table-body');
+            const emptyMsg = document.getElementById('empty-table-msg');
+            const trialSelect = document.getElementById('select-trial-chart');
+
+            tbody.innerHTML = '';
+            trialSelect.innerHTML = '';
+
+            if (simState.savedMeasurements.length === 0) {
+                emptyMsg.classList.remove('hidden');
+                trialSelect.innerHTML = '<option value="latest">Nessuna prova</option>';
+            } else {
+                emptyMsg.classList.add('hidden');
+                simState.savedMeasurements.forEach((m, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="text-sky-400 font-bold">#${idx + 1}</td>
+                        <td>${m.distance.toFixed(2)}</td>
+                        <td>${m.cartMassKg.toFixed(3)}</td>
+                        <td>${m.hangingMassKg.toFixed(3)}</td>
+                        <td>${m.totalMassKg.toFixed(3)}</td>
+                        <td class="text-red-400 font-bold">${m.deltaT.toFixed(3)}</td>
+                        <td class="text-emerald-400 font-bold">${m.aSper.toFixed(3)}</td>
+                        <td class="text-gray-300">${m.aTeor.toFixed(3)}</td>
+                        <td class="text-amber-400">${m.errPerc.toFixed(2)}%</td>
+                        <td>
+                            <button data-del-idx="${idx}" class="px-2 py-0.5 rounded bg-red-950 hover:bg-red-800 text-red-300 text-[11px] cursor-pointer">✕</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+
+                    const opt = document.createElement('option');
+                    opt.value = String(idx);
+                    opt.textContent = `Prova #${idx + 1} (s=${m.distance.toFixed(2)}m, a=${m.aSper.toFixed(2)}m/s²)`;
+                    trialSelect.appendChild(opt);
+                });
+                trialSelect.value = String(simState.savedMeasurements.length - 1);
+            }
+
+            drawAccVsMassChart();
+            drawSpaceVsTimeChart();
+        }
+
+        /**
+         * Disegna su Canvas nativo il Grafico 1: Accelerazione vs Massa Totale
+         */
+        function drawAccVsMassChart() {
+            const canvas = document.getElementById('chart-acc-mass');
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const w = canvas.width = Math.max(280, rect.width);
+            const h = canvas.height = Math.max(200, rect.height);
+            const ctx = canvas.getContext('2d');
+
+            ctx.clearRect(0, 0, w, h);
+            const pad = { top: 20, right: 20, bottom: 38, left: 48 };
+            const plotW = w - pad.left - pad.right;
+            const plotH = h - pad.top - pad.bottom;
+
+            // Assi
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, pad.top);
+            ctx.lineTo(pad.left, pad.top + plotH);
+            ctx.lineTo(pad.left + plotW, pad.top + plotH);
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Massa totale m_tot (kg)', pad.left + plotW / 2, h - 8);
+
+            ctx.save();
+            ctx.translate(14, pad.top + plotH / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Accelerazione a (m/s²)', 0, 0);
+            ctx.restore();
+
+            if (simState.savedMeasurements.length === 0) {
+                ctx.fillStyle = '#64748b';
+                ctx.fillText('Salva almeno una misura per visualizzare i punti', pad.left + plotW / 2, pad.top + plotH / 2);
+                return;
+            }
+
+            const maxM = Math.max(1.25, ...simState.savedMeasurements.map(d => d.totalMassKg * 1.15));
+            const maxA = Math.max(2.0, ...simState.savedMeasurements.map(d => Math.max(d.aSper, d.aTeor) * 1.2));
+
+            // Griglia orizzontale
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+            ctx.lineWidth = 1;
+            for (let i = 1; i <= 4; i++) {
+                const y = pad.top + plotH - (i / 4) * plotH;
+                ctx.beginPath();
+                ctx.moveTo(pad.left, y);
+                ctx.lineTo(pad.left + plotW, y);
+                ctx.stroke();
+                ctx.fillStyle = '#64748b';
+                ctx.textAlign = 'right';
+                ctx.fillText(((i / 4) * maxA).toFixed(1), pad.left - 6, y + 4);
+            }
+            for (let i = 1; i <= 4; i++) {
+                const x = pad.left + (i / 4) * plotW;
+                ctx.fillStyle = '#64748b';
+                ctx.textAlign = 'center';
+                ctx.fillText(((i / 4) * maxM).toFixed(2), x, pad.top + plotH + 16);
+            }
+
+            // Punti teorici (verde) e sperimentali (ciano)
+            simState.savedMeasurements.forEach((d, i) => {
+                const cx = pad.left + (d.totalMassKg / maxM) * plotW;
+                const cyTeor = pad.top + plotH - (d.aTeor / maxA) * plotH;
+                const cySper = pad.top + plotH - (d.aSper / maxA) * plotH;
+
+                // Cerchio teorico
+                ctx.fillStyle = '#10b981';
+                ctx.beginPath();
+                ctx.arc(cx, cyTeor, 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Cerchio sperimentale
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(cx, cySper, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#e2e8f0';
+                ctx.font = '10px JetBrains Mono, monospace';
+                ctx.textAlign = 'left';
+                ctx.fillText(`#${i + 1}`, cx + 7, cySper - 4);
+            });
+        }
+
+        /**
+         * Disegna su Canvas nativo il Grafico 2: Legge Oraria Spazio vs Tempo s(t) = 1/2 a t^2
+         */
+        function drawSpaceVsTimeChart() {
+            const canvas = document.getElementById('chart-space-time');
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const w = canvas.width = Math.max(280, rect.width);
+            const h = canvas.height = Math.max(200, rect.height);
+            const ctx = canvas.getContext('2d');
+
+            ctx.clearRect(0, 0, w, h);
+            const pad = { top: 20, right: 20, bottom: 38, left: 48 };
+            const plotW = w - pad.left - pad.right;
+            const plotH = h - pad.top - pad.bottom;
+
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, pad.top);
+            ctx.lineTo(pad.left, pad.top + plotH);
+            ctx.lineTo(pad.left + plotW, pad.top + plotH);
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Tempo t (s)', pad.left + plotW / 2, h - 8);
+
+            ctx.save();
+            ctx.translate(14, pad.top + plotH / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Spazio s (m)', 0, 0);
+            ctx.restore();
+
+            if (simState.savedMeasurements.length === 0) {
+                ctx.fillStyle = '#64748b';
+                ctx.fillText('Nessuna prova selezionata', pad.left + plotW / 2, pad.top + plotH / 2);
+                return;
+            }
+
+            const sel = document.getElementById('select-trial-chart');
+            const idx = Math.max(0, Math.min(simState.savedMeasurements.length - 1, parseInt(sel.value, 10) || 0));
+            const trial = simState.savedMeasurements[idx];
+
+            const maxT = Math.max(0.5, trial.deltaT * 1.15);
+            const maxS = Math.max(0.5, trial.distance * 1.15);
+
+            for (let i = 1; i <= 4; i++) {
+                const y = pad.top + plotH - (i / 4) * plotH;
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+                ctx.beginPath();
+                ctx.moveTo(pad.left, y);
+                ctx.lineTo(pad.left + plotW, y);
+                ctx.stroke();
+                ctx.fillStyle = '#64748b';
+                ctx.textAlign = 'right';
+                ctx.fillText(((i / 4) * maxS).toFixed(2), pad.left - 6, y + 4);
+
+                const x = pad.left + (i / 4) * plotW;
+                ctx.textAlign = 'center';
+                ctx.fillText(((i / 4) * maxT).toFixed(2), x, pad.top + plotH + 16);
+            }
+
+            // Curva parabolica s(t) = 0.5 * a_sper * t^2
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            const steps = 60;
+            for (let step = 0; step <= steps; step++) {
+                const t = (step / steps) * trial.deltaT;
+                const s = 0.5 * trial.aSper * t * t;
+                const px = pad.left + (t / maxT) * plotW;
+                const py = pad.top + plotH - (s / maxS) * plotH;
+                if (step === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+
+            // Punto finale misurato (Δt, s)
+            const endX = pad.left + (trial.deltaT / maxT) * plotW;
+            const endY = pad.top + plotH - (trial.distance / maxS) * plotH;
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(endX, endY, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        /**
+         * Collega tutti i controlli UI e gli eventi
+         */
+        function bindUIEvents() {
+            // Helper sincronizzazione slider <-> box numerico
+            function bindParamControl(sliderId, numId, minVal, maxVal, decimals, onChange) {
+                const slider = document.getElementById(sliderId);
+                const num = document.getElementById(numId);
+
+                slider.addEventListener('input', () => {
+                    const val = parseFloat(slider.value);
+                    num.value = decimals > 0 ? val.toFixed(decimals) : String(Math.round(val));
+                    onChange(val);
+                });
+
+                num.addEventListener('change', () => {
+                    let val = parseFloat(num.value);
+                    if (isNaN(val)) val = minVal;
+                    val = Math.max(minVal, Math.min(maxVal, val));
+                    slider.value = val;
+                    num.value = decimals > 0 ? val.toFixed(decimals) : String(Math.round(val));
+                    onChange(val);
+                });
+            }
+
+            // Distanza (0.10 - 0.90 m)
+            bindParamControl('slider-dist', 'num-dist', 0.10, 0.90, 2, (val) => {
+                simState.distance = val;
+                resetExperiment();
+            });
+
+            // Massa Carrello (0 - 1000 g)
+            bindParamControl('slider-cart', 'num-cart', 0, 1000, 0, (val) => {
+                simState.cartMassG = val;
+                updateCartVisualWeights();
+                resetExperiment();
+            });
+
+            // Massa Trazione (0 - 250 g)
+            bindParamControl('slider-weight', 'num-weight', 0, 250, 0, (val) => {
+                simState.hangingMassG = val;
+                updateHangingVisualWeights();
+                resetExperiment();
+            });
+
+            // Errore casuale (±1%)
+            document.getElementById('chk-noise').addEventListener('change', (e) => {
+                simState.useRandomNoise = e.target.checked;
+            });
+
+            // Collassa/espandi pannello Controls
+            document.getElementById('gui-toggle-header').addEventListener('click', () => {
+                const body = document.getElementById('gui-body');
+                const chevron = document.getElementById('gui-chevron');
+                const isHidden = body.classList.toggle('hidden');
+                chevron.textContent = isHidden ? '▶' : '▼';
+            });
+
+            // Pulsanti Avvio e Reset
+            document.getElementById('btn-start').addEventListener('click', startExperiment);
+            document.getElementById('btn-reset').addEventListener('click', resetExperiment);
+
+            // Reset Camera
+            document.getElementById('btn-reset-camera').addEventListener('click', () => {
+                if (!camera || !controls) return;
+                camera.position.set(-1.0, 5.4, 14.2);
+                controls.target.set(-0.2, 1.3, 0.2);
+                controls.update();
+            });
+
+            // Salvataggio dati e apertura modale
+            document.getElementById('btn-save').addEventListener('click', saveCurrentMeasurement);
+
+            document.getElementById('btn-show-data').addEventListener('click', () => {
+                document.getElementById('data-modal').classList.remove('hidden');
+                renderModalData();
+            });
+
+            document.getElementById('btn-close-modal').addEventListener('click', () => {
+                document.getElementById('data-modal').classList.add('hidden');
+            });
+
+            document.getElementById('btn-clear-data').addEventListener('click', () => {
+                simState.savedMeasurements = [];
+                document.getElementById('saved-count').textContent = '0';
+                renderModalData();
+                showToast('Dati sperimentali azzerati.');
+            });
+
+            // Elimina singola riga nella tabella
+            document.getElementById('data-table-body').addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-del-idx]');
+                if (!btn) return;
+                const idx = parseInt(btn.getAttribute('data-del-idx'), 10);
+                simState.savedMeasurements.splice(idx, 1);
+                document.getElementById('saved-count').textContent = simState.savedMeasurements.length;
+                renderModalData();
+            });
+
+            // Cambio prova nel grafico s(t)
+            document.getElementById('select-trial-chart').addEventListener('change', drawSpaceVsTimeChart);
+
+            // Esporta CSV
+            document.getElementById('btn-export-csv').addEventListener('click', () => {
+                if (simState.savedMeasurements.length === 0) {
+                    showToast('Nessun dato da esportare.');
+                    return;
+                }
+                const headers = ['Prova', 'Distanza_s_m', 'Massa_Carrello_kg', 'Massa_Trazione_kg', 'Massa_Totale_kg', 'Tempo_dt_s', 'a_sper_ms2', 'a_teor_ms2', 'Errore_perc'];
+                const rows = simState.savedMeasurements.map((m, i) => [
+                    i + 1,
+                    m.distance.toFixed(2),
+                    m.cartMassKg.toFixed(3),
+                    m.hangingMassKg.toFixed(3),
+                    m.totalMassKg.toFixed(3),
+                    m.deltaT.toFixed(4),
+                    m.aSper.toFixed(4),
+                    m.aTeor.toFixed(4),
+                    m.errPerc.toFixed(2)
+                ].join(';'));
+                const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(';'), ...rows].join('\n');
+                const link = document.createElement('a');
+                link.setAttribute('href', encodeURI(csvContent));
+                link.setAttribute('download', 'dati_rotaia_cuscino_aria.csv');
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('File CSV scaricato!');
+            });
+
+            // Copia Tabella negli appunti (compatibile sandbox iframe)
+            document.getElementById('btn-copy-table').addEventListener('click', () => {
+                if (simState.savedMeasurements.length === 0) {
+                    showToast('Nessun dato da copiare.');
+                    return;
+                }
+                const header = 'Prova\ts (m)\tM_carr (kg)\tm_traz (kg)\tm_tot (kg)\tΔt (s)\ta_sper (m/s²)\ta_teor (m/s²)\tErr %';
+                const lines = simState.savedMeasurements.map((m, i) =>
+                    `${i + 1}\t${m.distance.toFixed(2)}\t${m.cartMassKg.toFixed(3)}\t${m.hangingMassKg.toFixed(3)}\t${m.totalMassKg.toFixed(3)}\t${m.deltaT.toFixed(3)}\t${m.aSper.toFixed(3)}\t${m.aTeor.toFixed(3)}\t${m.errPerc.toFixed(2)}%`
+                );
+                const text = [header, ...lines].join('\n');
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast('Tabella copiata negli appunti!');
+            });
+
+            // Apri/Chiudi overlay informativo inferiore sinistro
+            document.getElementById('btn-close-badge').addEventListener('click', () => {
+                document.getElementById('lab-badge').classList.add('hidden');
+                document.getElementById('btn-open-badge').classList.remove('hidden');
+            });
+            document.getElementById('btn-open-badge').addEventListener('click', () => {
+                document.getElementById('lab-badge').classList.remove('hidden');
+                document.getElementById('btn-open-badge').classList.add('hidden');
+            });
+
+            // Resize responsive finestra
+            window.addEventListener('resize', () => {
+                if (!camera || !renderer) return;
+                const container = document.getElementById('canvas-container');
+                const w = container.clientWidth || window.innerWidth;
+                const h = container.clientHeight || window.innerHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+                renderer.render(scene, camera);
+            });
+        }
+
+        // Avvio sicuro al completo caricamento della pagina
+        window.onload = function () {
+            try {
+                buildLabScene();
+                bindUIEvents();
+                animFrameId = requestAnimationFrame(animateLoop);
+            } catch (err) {
+                console.error('Errore inizializzazione scena 3D:', err);
+                setStatus('red', 'Errore caricamento grafica 3D: ' + err.message);
+            }
+        };
+    </script>
+</body>
+</html>
